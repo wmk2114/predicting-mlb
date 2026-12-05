@@ -1,0 +1,117 @@
+{
+  "log_loss": 0.674,
+  "brier": 0.2406,
+  "accuracy": 0.5806,
+  "n": 360,
+  "home_win_rate": 0.5333,
+  "calibration": [
+    {
+      "bin": "0.00-0.47",
+      "n": 36,
+      "mean_pred": 0.445,
+      "actual_rate": 0.361
+    },
+    {
+      "bin": "0.47-0.49",
+      "n": 36,
+      "mean_pred": 0.477,
+      "actual_rate": 0.444
+    },
+    {
+      "bin": "0.49-0.51",
+      "n": 36,
+      "mean_pred": 0.5,
+      "actual_rate": 0.389
+    },
+    {
+      "bin": "0.51-0.52",
+      "n": 36,
+      "mean_pred": 0.518,
+      "actual_rate": 0.528
+    },
+    {
+      "bin": "0.52-0.54",
+      "n": 36,
+      "mean_pred": 0.53,
+      "actual_rate": 0.5
+    },
+    {
+      "bin": "0.54-0.55",
+      "n": 36,
+      "mean_pred": 0.542,
+      "actual_rate": 0.528
+    },
+    {
+      "bin": "0.55-0.56",
+      "n": 36,
+      "mean_pred": 0.552,
+      "actual_rate": 0.667
+    },
+    {
+      "bin": "0.56-0.57",
+      "n": 36,
+      "mean_pred": 0.564,
+      "actual_rate": 0.583
+    },
+    {
+      "bin": "0.57-0.60",
+      "n": 36,
+      "mean_pred": 0.583,
+      "actual_rate": 0.583
+    },
+    {
+      "bin": "0.60-1.00",
+      "n": 36,
+      "mean_pred": 0.625,
+      "actual_rate": 0.75
+    }
+  ],
+  "features": [
+    "park_factor",
+    "temp_c",
+    "precip_mm",
+    "wind_kph",
+    "wind_sin",
+    "wind_cos",
+    "is_night",
+    "dow",
+    "interleague",
+    "division_game",
+    "home_streak",
+    "away_streak",
+    "home_games_played",
+    "away_games_played",
+    "home_win_pct_L10",
+    "home_rundiff_L10",
+    "home_rs_g_L10",
+    "home_ra_g_L10",
+    "home_bullpen_ra_g_L10",
+    "home_win_pct_season",
+    "home_rundiff_g_season",
+    "away_win_pct_L10",
+    "away_rundiff_L10",
+    "away_rs_g_L10",
+    "away_ra_g_L10",
+    "away_bullpen_ra_g_L10",
+    "away_win_pct_season",
+    "away_rundiff_g_season",
+    "home_home_win_pct",
+    "away_away_win_pct",
+    "home_sp_era_L5",
+    "home_sp_whip_L5",
+    "home_sp_k9_L5",
+    "home_sp_ip_L5",
+    "home_sp_era_season",
+    "home_sp_whip_season",
+    "home_sp_n_starts",
+    "home_sp_missing",
+    "away_sp_era_L5",
+    "away_sp_whip_L5",
+    "away_sp_k9_L5",
+    "away_sp_ip_L5",
+    "away_sp_era_season",
+    "away_sp_whip_season",
+    "away_sp_n_starts",
+    "away_sp_missing"
+  ]
+}
