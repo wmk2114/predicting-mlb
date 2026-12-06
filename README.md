@@ -27,6 +27,9 @@ anywhere — the betting is entirely hypothetical.**
 5. **Backtests a $30/day strategy**: each day's pool is split across positive-edge
    bets (model probability minus market-implied probability) in proportion to edge
    size. A YES contract costs the market price and pays $1 if the team wins.
+   The v3 tightening (§5 of `REPORT.md`) tests edge thresholds, Kelly sizing,
+   Kalshi's actual taker fees, and cross-fitted calibration — the recommended
+   rule is proportional allocation with a 3-point edge threshold, net of fees.
 6. **Reports** the hypothetical profit/loss in [`REPORT.md`](REPORT.md), with the
    per-game predictions, market prices and bets in [`predictions_v2.csv`](predictions_v2.csv)
    (`predictions.csv` is the earlier v1 record, without hitter data).
@@ -70,6 +73,8 @@ python fetch_kalshi.py   # Kalshi first-pitch prices      -> data/kalshi_prices.
 python build_features.py # point-in-time features         -> data/features_train.csv, data/features_sept.csv
 python model.py          # train + predict September      -> data/sept_predictions.csv, model/
 python backtest.py       # $30/day hypothetical strategy  -> data/bets.csv, data/daily_pnl.csv
+python backtest_v3.py    # strategy variants (thresholds, Kelly, fees, calibration)
+                         # -> data/strategy_comparison_py.csv, data/bets_v3.csv, data/daily_pnl_v3.csv
 ```
 
 **R** (see [`RUN_R.md`](RUN_R.md) for details; needs R ≥ 4.0 plus
@@ -82,6 +87,8 @@ Rscript fetch_kalshi.R
 Rscript build_features.R  # -> data/features_train_r.csv, data/features_sept_r.csv
 Rscript model.R           # -> data/sept_predictions_r.csv, model/*_r.*
 Rscript backtest.R        # -> data/bets_r.csv, data/daily_pnl_r.csv
+Rscript backtest_v3.R     # strategy variants -> data/strategy_comparison_r.csv,
+                          #   data/bets_v3_r.csv, data/daily_pnl_v3_r.csv
 ```
 
 The fetch scripts cache raw API responses under `data/` (`pitcher_logs/`,
@@ -98,6 +105,7 @@ The fetch scripts cache raw API responses under `data/` (`pitcher_logs/`,
 | `build_features.py` / `build_features.R` | Point-in-time feature builder, 115 columns (leakage discipline lives here) |
 | `model.py` / `model.R` | XGBoost training, August validation, September holdout |
 | `backtest.py` / `backtest.R` | Hypothetical $30/day betting simulation |
+| `backtest_v3.py` / `backtest_v3.R` | Strategy testing: edge thresholds, Kelly sizing, Kalshi taker fees, calibration (`strategy_comparison_*.csv`, `bets_v3*.csv`) |
 | `RUN_R.md` | How to run the R pipeline and how it was verified against Python |
 | `requirements.txt` / `requirements_R.txt` | Python / R dependencies |
 | `REPORT.md` | Full write-up: methodology, results, P&L, caveats |
@@ -119,3 +127,12 @@ moved the model from clearly trailing the market to essentially tying it, and th
 hypothetical strategy went from +1.5% to +11.7% ROI — but at ~1.4 standard
 errors from zero, that is encouraging rather than proven. The R port reproduces
 v2 within modeling randomness (log loss 0.6656, backtest +$105.23).
+
+The v3 tightening (§5 of `REPORT.md`) adds Kalshi's actual taker fees
+(~$30–34/month, the single biggest drag) and tests 49 Python + 38 R rule
+variants. The recommended rule — proportional allocation, 3-point edge threshold,
+net of fees — nets **+$77.97 (Python) / +$106.21 (R)** after fees, vs a
+fee-adjusted v2 baseline of +$61.04 / +$71.14. The per-harness optima (Python
+calibrated t3, +$106.97; R raw t5, +$126.83) do not replicate across
+implementations, and nothing clears z = 2 net of fees — so the gain is plausibly
+noise.

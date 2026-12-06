@@ -11,6 +11,17 @@ staked (+11.7% ROI)** over 27 days — a real improvement over v1 (+$12.04, +1.5
 but still only ~1.4 standard errors from zero, so it is not proof of an edge.
 No real money was used anywhere in this project.
 
+**v3 (December 6, 2026) tightened the betting strategy instead of the model:**
+49 Python + 38 R rule variants were tested on the frozen v2 outputs — edge
+thresholds, Kelly sizing, Kalshi's actual taker fees, and cross-fitted Platt
+calibration. The headline rule — proportional allocation, a 3-point edge
+threshold, raw probabilities, net of taker fees — nets **+$77.97 (Python) /
++$106.21 (R)** after ~$33 of fees, vs a fee-adjusted v2 baseline of +$61.04 /
++$71.14. Fees are the single biggest drag (~$30–34/month). The per-harness
+optima (Python calibrated t3, +$106.97; R raw t5, +$126.83) do not replicate
+across implementations, and nothing clears z = 2 net of fees — so the gain is
+plausibly noise. See §5.
+
 **v1 (December 5, 2026) is preserved below for comparison:** 46 features, no hitter
 data — log loss 0.6740, Brier 0.2406, accuracy 0.5806; backtest +$12.04 (+1.5% ROI).
 `predictions.csv` is the v1 record; `predictions_v2.csv` is current.
@@ -275,7 +286,138 @@ Note the concentration: on short slates (Sep 10 had 5 games, Sep 21 had 3) the
 full $30 piles onto very few bets, so single results swing the day by $30+.
 The strategy's variance is dominated by these thin days.
 
-## 5. The R port
+## 5. Tightening the betting strategy (v3, December 6, 2026)
+
+The v2 strategy left three things on the table: it bet on any positive edge no
+matter how thin, it sized stakes in proportion to edge with no grounding in bet
+sizing theory, and it ignored Kalshi's fees entirely. v3 tests 49 Python + 38 R
+rule variants on the frozen v2 outputs — edge-threshold grids, Kelly sizing,
+Kalshi taker fees, and cross-fitted Platt calibration. **No model retraining and
+no feature changes**, so the September freeze rule (§2) is unaffected: this work
+only re-weights and re-prices bets on frozen v2 outputs. Harnesses:
+`backtest_v3.py` (Python) and `backtest_v3.R` (R). Full 49 + 38 strategy tables:
+`strategy_comparison_py.csv`, `strategy_comparison_r.csv`; full per-harness
+write-ups: `strategy_results_py.md`, `strategy_results_r.md`.
+
+### Kalshi fees are real — and they are the biggest drag
+
+The v2 report said Kalshi charged no commission. That was wrong. Kalshi's
+published fee schedule (effective July 7, 2026,
+kalshi.com/docs/kalshi-fee-schedule.pdf) charges a **taker fee of
+round_up(0.07 × C × P × (1−P))** to the next cent, where C is contracts and P
+is price in dollars; MLB game markets carry multiplier 1, and there is no
+settlement or membership fee. Our backtest buys at the posted first-pitch price,
+so taker fees apply, charged on entry whether the bet wins or loses. They run
+≈4.2% of staked — $33.66 on the Python baseline, $34.09 on the R baseline —
+and cut the v2 headline from +$94.70 to **+$61.04 (Python)** and from +$105.23
+to **+$71.14 (R)**. A maker-fee sensitivity (0.0175 rate, the lower bound if
+resting orders were used) keeps +$84.88 of the Python baseline. Any strategy
+claim that ignores fees is overstated by roughly $30–34 over the month, and
+fees flip the 7- and 10-point thresholds from positive gross to negative net.
+
+### What was tested
+
+- **Edge-threshold grid** (0, 1, 2, 3, 5, 7, 10 points), proportional allocation.
+- **Kelly sizing** — f\* = (p−q)/(1−q) of the $30 pool at full/half/quarter
+  Kelly, $7.50 per-bet cap, no redistribution of capped excess. Convention
+  note: the Python harness also caps total daily Kelly stakes at the $30 pool
+  (largest-edge first; unconstrained full Kelly would have staked $1,044.64 over
+  the month); the R harness does not cap daily totals (full Kelly staked $939.54
+  at t0). Kelly rows are therefore not strictly comparable across harnesses —
+  but the conclusion is the same in both.
+- **Calibration** — Platt scaling (logistic regression on logit of model prob),
+  day-blocked 5-fold cross-fitting within September (fit on 4/5 of days, apply
+  to the held-out fifth). Never fit and evaluated on the same days.
+
+### Headline comparison (net of taker fees unless noted)
+
+| Strategy | Python net (bets, z) | R net (bets, z) |
+|---|---|---|
+| v2 baseline, prop t0, no fees | +$94.70 (335, 1.39) | +$105.23 (336, —) |
+| v2 baseline, prop t0, net of fees | +$61.04 (335, 0.90) | +$71.14 (336, 1.00) |
+| **prop t3, taker ★ (headline)** | **+$77.97 (227, 1.00)** | **+$106.21 (209, 1.32)** |
+| prop t5, taker | +$7.99 (159, 0.09) | +$126.83 (149, 1.36) |
+| calib prop t3, taker | +$106.97 (270, 1.63) | +$78.25 (242, 1.15) |
+| Kelly full t3, taker | +$37.44 (227, 0.52) | +$53.22 (209, 0.72) |
+
+### Recommendation: proportional allocation, 3-point edge threshold, raw probabilities, net of taker fees
+
+- **Python:** +$77.97 net (gross +$111.40, fees −$33.43), ROI +9.6% on
+  $809.97, 227 bets, 14/27 winning days, win rate 0.498 vs mean market price
+  0.442, max drawdown $47.86, z = 1.00.
+- **R:** +$106.21 net (gross +$140.03, fees −$33.82), ROI +13.1% on $809.99,
+  209 bets, 15/27 winning days, win rate 0.493 vs 0.433, max drawdown $62.13,
+  z = 1.32.
+
+**Why this rule and not the per-harness optima.** It is the only threshold that
+is near-optimal in both implementations. The R optimum (raw t5, +$126.83) does
+not replicate: Python's t5 nets +$7.99, and R's own t5 profit concentrates in
+the 5–7pt edge band, which vanishes at a 7pt threshold in both harnesses. The
+Python optimum (calibrated t3, +$106.97, z 1.63, max drawdown $18.61) rests on
+calibration whose P&L gain does not replicate as a proper-score improvement —
+R's cross-fitted Platt leaves log loss slightly worse (0.6655 → 0.6666) and
+Brier slightly worse (0.2365 → 0.2370), so the gain looks like a selection
+effect of sharpened probabilities on these same 27 days. The 3-point rule is
+diversified (209–227 bets vs 149 for t5) and depends on neither fragile
+pattern. Notably, the ~+$106 net figure shows up at t3 in both harnesses — in
+Python via calibration, in R raw — but that convergence is not proof of
+anything on its own.
+
+**Statistical verdict: not significant.** Paired daily-difference z for the
+Python calibrated variant vs the fee-adjusted baseline is +1.14; the headline
+rule's z vs zero is 1.00 (Python) / 1.32 (R); no strategy clears z = 2 net of
+taker fees, and the winners were selected as the best of 49 and 38 strategies,
+which inflates their apparent edge. The tightened strategy is the most
+defensible rule on risk-adjusted grounds, not evidence of a durable edge.
+
+Per-harness recommended files: `bets_v3.csv` / `daily_pnl_v3.csv`
+(Python: calibrated t3, +$106.97 net); `bets_v3_r.csv` /
+`daily_pnl_v3_r.csv` (R: raw t5, +$126.83 net). Headline-rule files
+(Python, prop t3 taker): `bets_v3_headline.csv` /
+`daily_pnl_v3_headline.csv`.
+
+### Headline strategy — daily P&L (Python, prop t3, net of taker fees)
+
+| Date | Games | Bets | Staked | Gross | Fees | Net | | Date | Games | Bets | Staked | Gross | Fees | Net |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sep 1 | 15 | 8 | $30.00 | −$13.43 | $1.22 | −$14.65 | | Sep 15 | 15 | 11 | $30.00 | +$5.37 | $1.32 | +$4.05 |
+| Sep 2 | 15 | 10 | $30.00 | +$13.73 | $1.24 | +$12.49 | | Sep 16 | 15 | 11 | $30.00 | +$24.39 | $1.29 | +$23.10 |
+| Sep 3 | 9 | 5 | $30.00 | +$5.87 | $1.23 | +$4.64 | | Sep 17 | 9 | 7 | $30.00 | −$13.47 | $1.16 | −$14.63 |
+| Sep 4 | 16 | 11 | $30.00 | −$8.77 | $1.16 | −$9.93 | | Sep 18 | 15 | 12 | $30.00 | −$10.51 | $1.30 | −$11.81 |
+| Sep 5 | 15 | 7 | $30.00 | +$24.70 | $1.21 | +$23.49 | | Sep 19 | 15 | 8 | $30.00 | −$0.17 | $1.29 | −$1.46 |
+| Sep 6 | 15 | 8 | $30.00 | −$6.64 | $1.25 | −$7.89 | | Sep 20 | 15 | 12 | $30.00 | −$16.61 | $1.35 | −$17.96 |
+| Sep 7 | 11 | 8 | $30.00 | −$5.58 | $1.23 | −$6.81 | | Sep 21 | 3 | 1 | $30.00 | +$35.22 | $1.14 | +$34.08 |
+| Sep 8 | 15 | 10 | $30.00 | +$19.73 | $1.14 | +$18.59 | | Sep 22 | 15 | 10 | $30.00 | +$23.09 | $1.31 | +$21.78 |
+| Sep 9 | 15 | 7 | $30.00 | +$20.99 | $1.24 | +$19.75 | | Sep 23 | 16 | 12 | $30.00 | +$11.07 | $1.23 | +$9.84 |
+| Sep 10 | 5 | 3 | $30.00 | +$22.62 | $0.90 | +$21.72 | | Sep 24 | 12 | 7 | $30.00 | +$0.42 | $1.30 | −$0.88 |
+| Sep 11 | 15 | 9 | $30.00 | +$3.10 | $1.27 | +$1.83 | | Sep 25 | 17 | 10 | $30.00 | −$1.04 | $1.35 | −$2.39 |
+| Sep 12 | 15 | 11 | $30.00 | −$25.05 | $1.28 | −$26.33 | | Sep 26 | 13 | 5 | $30.00 | +$2.51 | $1.28 | +$1.23 |
+| Sep 13 | 15 | 10 | $30.00 | +$6.73 | $1.25 | +$5.48 | | Sep 27 | 14 | 6 | $30.00 | +$0.16 | $1.24 | −$1.08 |
+| Sep 14 | 10 | 8 | $30.00 | −$7.05 | $1.25 | −$8.30 | | **Total** | **360** | **227** | **$809.97** | **+$111.40** | **$33.43** | **+$77.97** |
+
+(Daily figures are rounded to cents; the exact total from per-game bets is +$77.97.)
+
+Best day Sep 21, +$34.08 — again a single bet carrying the whole $30 pool on
+a 3-game day (SF @ 0.46, won). Worst day Sep 12, −$26.33. The concentration
+problem is unchanged from v2: proportional allocation on thin slates puts the
+day on one game. A per-bet cap on the proportional rule is the obvious v4 tweak.
+
+### Findings in brief
+
+- **Fees:** ~$30–34/month; the single biggest drag; they flip the 7- and
+  10-point thresholds from positive gross to negative net.
+- **Thresholds:** 3 points is the sweet spot in Python (raw); R rises
+  monotonically to t5, then both collapse at t7/t10. The >10pt band is a
+  lottery ticket (54 bets, per-bet SD $19.34 in Python).
+- **Kelly:** underperforms proportional at every threshold and fraction in
+  both harnesses. It mainly scales stakes down (half/quarter Kelly keep
+  similar ROI on staked with lower variance) or over-stakes the biggest edges
+  (full Kelly). Best Kelly: full t3, +$37.44 (Python) / +$53.22 (R) net.
+- **Calibration:** genuinely helps P&L in Python (t3 gross +$111.40 →
+  +$137.28, max drawdown roughly halved) but does not improve out-of-sample
+  proper scores in R — report as a variant, not the headline.
+
+## 6. The R port
 
 The entire pipeline now exists in R as well as Python, using only httr, jsonlite,
 dplyr, lubridate and xgboost (see `RUN_R.md` for the run order). R 4.3.3 was
@@ -300,7 +442,7 @@ is 0.9158 (mean abs prob diff 0.0250). R outputs use `_r` suffixes
 outputs are untouched; `predictions.csv` (v1) and `predictions_v2.csv` (Python v2)
 are the canonical records.
 
-## 6. Caveats — read before concluding anything
+## 7. Caveats — read before concluding anything
 
 - **One month, 360 games, 335 bets.** That is far too little data to distinguish
   an 11.7% ROI from zero (≈1.4 SE). The honest statement is "encouraging, not
@@ -314,9 +456,11 @@ are the canonical records.
   later. Prices were taken from the last 1-minute candle ending at or before the
   scheduled time (median 0 minutes before, max 1), so any delay means the price
   is slightly earlier than the true first pitch — a small, conservative bias.
-- **No fees or slippage.** Kalshi charges no commission on these markets in the
-  data observed, but execution at exactly the last trade price is an
-  idealization; in practice you would cross the spread.
+- **Fees are modeled in v3, not in v2.** Kalshi charges a taker fee of
+  round_up(0.07 × contracts × price × (1−price)) to the next cent on these
+  markets (fee schedule effective July 7, 2026) — about $30–34 over the month,
+  roughly 4.2% of staked; see §5. Execution at exactly the last trade price is
+  still an idealization; in practice you would cross the spread.
 - **Lineups are from the boxscore batting order, not the announced lineup.**
   The model does not know about late scratches or injuries. The market does.
 - **Bullpen strength is a proxy** (team runs allowed minus starter earned runs),
@@ -336,7 +480,7 @@ are the canonical records.
 - **Past performance, hypothetical.** Nothing here was bet with real money, and
   nothing here should be taken as betting advice.
 
-## 7. Reproducing this
+## 8. Reproducing this
 
 **Python:**
 
@@ -350,6 +494,11 @@ python fetch_kalshi.py   # Kalshi API -> data/kalshi_prices.csv
 python build_features.py # -> data/features_train.csv, data/features_sept.csv (115 columns)
 python model.py          # -> data/sept_predictions.csv, model/
 python backtest.py       # -> data/bets.csv, data/daily_pnl.csv
+python backtest_v3.py    # strategy variants (thresholds, Kelly, fees, calibration)
+                         # -> strategy_comparison_py.csv, bets_v3.csv, daily_pnl_v3.csv
+                         # (default --recommend is the Python pick, calibrated t3;
+                         #  --recommend prop_t03_taker --out-dir <dir> reproduces the
+                         #  headline rule's files, bets_v3_headline.csv etc.)
 ```
 
 **R** (same results within modeling randomness; see `RUN_R.md`):
@@ -361,6 +510,8 @@ Rscript fetch_kalshi.R
 Rscript build_features.R  # -> data/features_train_r.csv, data/features_sept_r.csv
 Rscript model.R           # -> data/sept_predictions_r.csv, model/*_r.*
 Rscript backtest.R        # -> data/bets_r.csv, data/daily_pnl_r.csv
+Rscript backtest_v3.R     # strategy variants -> strategy_comparison_r.csv,
+                          #   bets_v3_r.csv, daily_pnl_v3_r.csv
 ```
 
 `predictions.csv` (v1) and `predictions_v2.csv` (v2, current) in this repo have one
@@ -368,5 +519,5 @@ row per September game: model probabilities, Kalshi first-pitch prices, edges,
 bets placed and P&L. Raw fetched data lives under `data/` locally and is
 regenerated by the fetch scripts (not committed).
 
-*Built December 2026 (v1 Dec 5, v2 + R port Dec 6). All betting hypothetical;
+*Built December 2026 (v1 Dec 5, v2 + R port Dec 6, v3 betting strategy Dec 6). All betting hypothetical;
 no real money was used.*
