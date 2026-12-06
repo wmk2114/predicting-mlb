@@ -1,0 +1,70 @@
+{
+  "log_loss": 0.6656,
+  "brier": 0.2365,
+  "accuracy": 0.5778,
+  "n": 360,
+  "home_win_rate": 0.5333,
+  "calibration": [
+    {
+      "bin": "0.00-0.44",
+      "n": 36,
+      "mean_pred": 0.414,
+      "actual_rate": 0.333
+    },
+    {
+      "bin": "0.44-0.47",
+      "n": 36,
+      "mean_pred": 0.458,
+      "actual_rate": 0.306
+    },
+    {
+      "bin": "0.47-0.49",
+      "n": 36,
+      "mean_pred": 0.481,
+      "actual_rate": 0.583
+    },
+    {
+      "bin": "0.49-0.52",
+      "n": 36,
+      "mean_pred": 0.504,
+      "actual_rate": 0.444
+    },
+    {
+      "bin": "0.52-0.53",
+      "n": 36,
+      "mean_pred": 0.525,
+      "actual_rate": 0.611
+    },
+    {
+      "bin": "0.53-0.55",
+      "n": 36,
+      "mean_pred": 0.538,
+      "actual_rate": 0.5
+    },
+    {
+      "bin": "0.55-0.57",
+      "n": 36,
+      "mean_pred": 0.558,
+      "actual_rate": 0.583
+    },
+    {
+      "bin": "0.57-0.59",
+      "n": 36,
+      "mean_pred": 0.577,
+      "actual_rate": 0.472
+    },
+    {
+      "bin": "0.59-0.62",
+      "n": 36,
+      "mean_pred": 0.602,
+      "actual_rate": 0.667
+    },
+    {
+      "bin": "0.62-1.00",
+      "n": 36,
+      "mean_pred": 0.656,
+      "actual_rate": 0.833
+    }
+  ],
+  "features": ["park_factor", "temp_c", "precip_mm", "wind_kph", "wind_sin", "wind_cos", "is_night", "dow", "interleague", "division_game", "home_streak", "away_streak", "home_games_played", "away_games_played", "home_win_pct_L10", "home_rundiff_L10", "home_rs_g_L10", "home_ra_g_L10", "home_bullpen_ra_g_L10", "home_win_pct_season", "home_rundiff_g_season", "away_win_pct_L10", "away_rundiff_L10", "away_rs_g_L10", "away_ra_g_L10", "away_bullpen_ra_g_L10", "away_win_pct_season", "away_rundiff_g_season", "home_home_win_pct", "away_away_win_pct", "home_bat_ops_L10", "home_bat_hr_g_L10", "home_bat_bb_g_L10", "home_bat_k_g_L10", "home_bat_hits_g_L10", "home_bat_ops_season", "home_bat_ops_vs_hand_L10", "home_bat_vs_hand_n", "home_bat_ops_loc_L10", "home_bat_loc_n", "home_lineup_ops_L10", "home_lineup_ops_L30d", "home_lineup_ops_season", "home_lineup_ops_top3_L10", "home_lineup_ops_bot3_L10", "home_lineup_ops_vs_hand_L10", "home_lineup_ops_loc_L10", "home_lineup_lhb_share", "home_lineup_missing", "home_lineup_bvp_ops_prior", "home_lineup_bvp_pa_prior", "home_lineup_bvp_missing", "away_bat_ops_L10", "away_bat_hr_g_L10", "away_bat_bb_g_L10", "away_bat_k_g_L10", "away_bat_hits_g_L10", "away_bat_ops_season", "away_bat_ops_vs_hand_L10", "away_bat_vs_hand_n", "away_bat_ops_loc_L10", "away_bat_loc_n", "away_lineup_ops_L10", "away_lineup_ops_L30d", "away_lineup_ops_season", "away_lineup_ops_top3_L10", "away_lineup_ops_bot3_L10", "away_lineup_ops_vs_hand_L10", "away_lineup_ops_loc_L10", "away_lineup_lhb_share", "away_lineup_missing", "away_lineup_bvp_ops_prior", "away_lineup_bvp_pa_prior", "away_lineup_bvp_missing", "home_sp_era_L5", "home_sp_whip_L5", "home_sp_k9_L5", "home_sp_ip_L5", "home_sp_era_season", "home_sp_whip_season", "home_sp_n_starts", "home_sp_missing", "home_sp_era_loc_L5", "home_sp_whip_loc_L5", "home_sp_loc_n_starts", "home_sp_loc_missing", "home_sp_ops_vs_LHB_prior", "home_sp_ops_vs_RHB_prior", "home_sp_bvp_pa_vs_LHB_prior", "home_sp_bvp_pa_vs_RHB_prior", "away_sp_era_L5", "away_sp_whip_L5", "away_sp_k9_L5", "away_sp_ip_L5", "away_sp_era_season", "away_sp_whip_season", "away_sp_n_starts", "away_sp_missing", "away_sp_era_loc_L5", "away_sp_whip_loc_L5", "away_sp_loc_n_starts", "away_sp_loc_missing", "away_sp_ops_vs_LHB_prior", "away_sp_ops_vs_RHB_prior", "away_sp_bvp_pa_vs_LHB_prior", "away_sp_bvp_pa_vs_RHB_prior"]
+}

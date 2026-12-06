@@ -1,69 +1,69 @@
 {
-  "log_loss": 0.674,
-  "brier": 0.2406,
-  "accuracy": 0.5806,
+  "log_loss": 0.6623,
+  "brier": 0.2351,
+  "accuracy": 0.5861,
   "n": 360,
   "home_win_rate": 0.5333,
   "calibration": [
     {
-      "bin": "0.00-0.47",
+      "bin": "0.00-0.43",
       "n": 36,
-      "mean_pred": 0.445,
-      "actual_rate": 0.361
+      "mean_pred": 0.403,
+      "actual_rate": 0.333
     },
     {
-      "bin": "0.47-0.49",
+      "bin": "0.43-0.46",
       "n": 36,
-      "mean_pred": 0.477,
+      "mean_pred": 0.45,
       "actual_rate": 0.444
     },
     {
-      "bin": "0.49-0.51",
+      "bin": "0.46-0.48",
       "n": 36,
-      "mean_pred": 0.5,
+      "mean_pred": 0.47,
       "actual_rate": 0.389
     },
     {
-      "bin": "0.51-0.52",
+      "bin": "0.48-0.50",
       "n": 36,
-      "mean_pred": 0.518,
+      "mean_pred": 0.493,
+      "actual_rate": 0.583
+    },
+    {
+      "bin": "0.50-0.52",
+      "n": 36,
+      "mean_pred": 0.512,
       "actual_rate": 0.528
     },
     {
       "bin": "0.52-0.54",
       "n": 36,
       "mean_pred": 0.53,
-      "actual_rate": 0.5
+      "actual_rate": 0.417
     },
     {
-      "bin": "0.54-0.55",
+      "bin": "0.54-0.57",
       "n": 36,
-      "mean_pred": 0.542,
-      "actual_rate": 0.528
-    },
-    {
-      "bin": "0.55-0.56",
-      "n": 36,
-      "mean_pred": 0.552,
-      "actual_rate": 0.667
-    },
-    {
-      "bin": "0.56-0.57",
-      "n": 36,
-      "mean_pred": 0.564,
+      "mean_pred": 0.551,
       "actual_rate": 0.583
     },
     {
       "bin": "0.57-0.60",
       "n": 36,
-      "mean_pred": 0.583,
+      "mean_pred": 0.581,
+      "actual_rate": 0.611
+    },
+    {
+      "bin": "0.60-0.62",
+      "n": 36,
+      "mean_pred": 0.612,
       "actual_rate": 0.583
     },
     {
-      "bin": "0.60-1.00",
+      "bin": "0.62-1.00",
       "n": 36,
-      "mean_pred": 0.625,
-      "actual_rate": 0.75
+      "mean_pred": 0.67,
+      "actual_rate": 0.861
     }
   ],
   "features": [
@@ -97,6 +97,50 @@
     "away_rundiff_g_season",
     "home_home_win_pct",
     "away_away_win_pct",
+    "home_bat_ops_L10",
+    "home_bat_hr_g_L10",
+    "home_bat_bb_g_L10",
+    "home_bat_k_g_L10",
+    "home_bat_hits_g_L10",
+    "home_bat_ops_season",
+    "home_bat_ops_vs_hand_L10",
+    "home_bat_vs_hand_n",
+    "home_bat_ops_loc_L10",
+    "home_bat_loc_n",
+    "home_lineup_ops_L10",
+    "home_lineup_ops_L30d",
+    "home_lineup_ops_season",
+    "home_lineup_ops_top3_L10",
+    "home_lineup_ops_bot3_L10",
+    "home_lineup_ops_vs_hand_L10",
+    "home_lineup_ops_loc_L10",
+    "home_lineup_lhb_share",
+    "home_lineup_missing",
+    "home_lineup_bvp_ops_prior",
+    "home_lineup_bvp_pa_prior",
+    "home_lineup_bvp_missing",
+    "away_bat_ops_L10",
+    "away_bat_hr_g_L10",
+    "away_bat_bb_g_L10",
+    "away_bat_k_g_L10",
+    "away_bat_hits_g_L10",
+    "away_bat_ops_season",
+    "away_bat_ops_vs_hand_L10",
+    "away_bat_vs_hand_n",
+    "away_bat_ops_loc_L10",
+    "away_bat_loc_n",
+    "away_lineup_ops_L10",
+    "away_lineup_ops_L30d",
+    "away_lineup_ops_season",
+    "away_lineup_ops_top3_L10",
+    "away_lineup_ops_bot3_L10",
+    "away_lineup_ops_vs_hand_L10",
+    "away_lineup_ops_loc_L10",
+    "away_lineup_lhb_share",
+    "away_lineup_missing",
+    "away_lineup_bvp_ops_prior",
+    "away_lineup_bvp_pa_prior",
+    "away_lineup_bvp_missing",
     "home_sp_era_L5",
     "home_sp_whip_L5",
     "home_sp_k9_L5",
@@ -105,6 +149,14 @@
     "home_sp_whip_season",
     "home_sp_n_starts",
     "home_sp_missing",
+    "home_sp_era_loc_L5",
+    "home_sp_whip_loc_L5",
+    "home_sp_loc_n_starts",
+    "home_sp_loc_missing",
+    "home_sp_ops_vs_LHB_prior",
+    "home_sp_ops_vs_RHB_prior",
+    "home_sp_bvp_pa_vs_LHB_prior",
+    "home_sp_bvp_pa_vs_RHB_prior",
     "away_sp_era_L5",
     "away_sp_whip_L5",
     "away_sp_k9_L5",
@@ -112,6 +164,14 @@
     "away_sp_era_season",
     "away_sp_whip_season",
     "away_sp_n_starts",
-    "away_sp_missing"
+    "away_sp_missing",
+    "away_sp_era_loc_L5",
+    "away_sp_whip_loc_L5",
+    "away_sp_loc_n_starts",
+    "away_sp_loc_missing",
+    "away_sp_ops_vs_LHB_prior",
+    "away_sp_ops_vs_RHB_prior",
+    "away_sp_bvp_pa_vs_LHB_prior",
+    "away_sp_bvp_pa_vs_RHB_prior"
   ]
 }

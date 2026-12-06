@@ -1,0 +1,10 @@
+# R dependencies for the MLB prediction pipeline
+# R >= 4.0
+# Install with: install.packages(c("httr", "jsonlite", "dplyr", "lubridate", "xgboost"),
+#   repos = "https://cloud.r-project.org")
+# xgboost needs a C++ toolchain (r-base-dev on Debian/Ubuntu).
+httr
+jsonlite
+dplyr
+lubridate
+xgboost

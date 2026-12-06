@@ -4,10 +4,16 @@
 find an edge against Kalshi's MLB game markets at first pitch — and what would a
 hypothetical $30/day strategy have earned in September 2026?
 
-**Short answer:** the model beat naive baselines but not the market. The strategy
-finished **+$12.04 on $810.04 staked (+1.5% ROI)** over 27 days — a result
-indistinguishable from zero (standard error ≈ $78). The largest apparent edges
-were the worst bets. No real money was used anywhere in this project.
+**Short answer (v2, December 6, 2026):** adding hitter-level data transformed the
+model. It now essentially **ties Kalshi** on the September holdout (log loss 0.6623
+vs the market's 0.6628) and the hypothetical strategy finished **+$94.70 on $810.05
+staked (+11.7% ROI)** over 27 days — a real improvement over v1 (+$12.04, +1.5%),
+but still only ~1.4 standard errors from zero, so it is not proof of an edge.
+No real money was used anywhere in this project.
+
+**v1 (December 5, 2026) is preserved below for comparison:** 46 features, no hitter
+data — log loss 0.6740, Brier 0.2406, accuracy 0.5806; backtest +$12.04 (+1.5% ROI).
+`predictions.csv` is the v1 record; `predictions_v2.csv` is current.
 
 ---
 
@@ -17,6 +23,9 @@ were the worst bets. No real money was used anywhere in this project.
 |---|---|---|
 | MLB Stats API (`statsapi.mlb.com`, free, no key) | Regular-season schedules, scores, venues, probable pitchers | 7,285 games, 2024-03-20 → 2026-09-27 (2,428/yr) |
 | MLB Stats API, pitcher game logs | Per-start lines (IP, ER, H, BB, SO) for every probable pitcher | 616 pitchers, 1,112 pitcher-seasons, 14,572 starts |
+| MLB Stats API, boxscores | Per-game batting lines for every batter + starting lineups | 153,131 batter appearances, 7,277 games, 1,134 batters, 549,144 PA; 130,986 lineup slots |
+| MLB Stats API, people | Bat side / pitch hand for every player | 1,647 people; batSide R 1,006 / L 539 / S 102; pitchHand R 1,329 / L 316 |
+| MLB Stats API, vsPlayer (BvP) | Batter-vs-pitcher history, per-season splits | 88,557 pairs, 146,130 pair-season rows (2009–2026) |
 | Open-Meteo Archive API (free, no key) | Hourly temperature, precipitation, wind speed/direction at first pitch | 41 ballparks (30 current + former/special-event parks) |
 | Kalshi public Trade API (`api.elections.kalshi.com`, no auth) | `KXMLBGAME` events, markets, 1-minute historical candlesticks | 359 of 360 September games priced (99.7%) |
 
@@ -24,6 +33,13 @@ September 2026 (regular season only, Sep 1–27; postseason excluded) contains
 **360 games**. The single game without a Kalshi market is Sep 27, Cubs @ Red Sox
 (game 824705), listed at Tropicana Field — a relocated game for which no Kalshi
 event could be matched. It was excluded from betting, not from model evaluation.
+
+Cross-check: team batting runs summed from the boxscore-derived hitter logs match
+`games.csv` scores on all 14,554 unique team-games (0 mismatches). Note: `games.csv`
+contains 8 duplicated gamePks pre-existing from the original fetch (e.g. 745180,
+746755); the original pipeline iterates them as separate rows, and the hitter files
+were deduped against them — the duplication was left in place, not "fixed", so both
+pipelines see the same games.
 
 ### Kalshi prices at first pitch
 
@@ -45,10 +61,20 @@ occurred in that minute, else the previous trade price, else the bid/ask midpoin
 
 Market-implied probability = price in dollars (a 57¢ YES contract implies 57%).
 
+**Kalshi cache caveat (found during the R port, Dec 6):** two September games can
+share one Kalshi market because a suspended game is listed twice in the MLB
+schedule (gamePks 824784/824785 share `KXMLBGAME-26SEP231835TORBAL`, first pitches
+5h apart; 823489/823491 share another). A ticker-only candle cache serves one
+game's window to the other. Python's original prices were correct only because
+its concurrent fetch raced per-game windows. The R fetcher keys caches by
+(ticker, first-pitch) and reproduces `kalshi_prices.csv` with 0 diffs; the two
+stale cache files were deleted so a future Python re-fetch re-pulls them correctly.
+
 ## 2. Leakage discipline
 
 This is the part of the project most likely to flatter the model if done wrong,
-so the rules were strict and are enforced in `build_features.py`:
+so the rules were strict and are enforced in `build_features.py` (and mirrored in
+`build_features.R`):
 
 1. **No September 2026 data anywhere in training or in September features.**
    For September games, every trailing/state feature is **frozen at the state
@@ -66,59 +92,108 @@ so the rules were strict and are enforced in `build_features.py`:
    they are used as-is. Missing starting pitchers (openers/bullpen games: 4.4%
    of training games, 4.0% of September games) get league-average starter stats
    plus a missing-indicator flag.
+7. **Hitter features follow the same freeze.** Team and lineup trailing batting,
+   splits, and lagged batter form are all frozen at August 31 for September games.
+8. **Batter-vs-pitcher history uses only seasons strictly before the target
+   game's season.** The vsPlayer career-total split is never stored — it would
+   leak future (including September) matchups. In-season 2026 matchups are
+   therefore not reflected in BvP features.
+9. **OPS proxy** (used for all batting features): singles = H−2B−3B−HR;
+   TB = 1B+2·2B+3·3B+4·HR; OBP = (H+BB+HBP)/(AB+BB+HBP+SF); SLG = TB/AB;
+   OPS = OBP+SLG. Verified: reproduces the API's OPS (.854 for Freeman 2024;
+   .590 for LAD 2024-03-20). Values are shrunk toward league OPS 0.720 (2024–25
+   actual from the logs: 0.715): prior 20 PA for trailing windows, 50 PA
+   season-to-date, 30 PA BvP, 100 PA pitcher-vs-hand. No prior PA → 0.720.
+10. **Lineup composition is a pre-game known** (from the boxscore batting order);
+    only the trailing stats attached to each lineup slot are frozen.
+11. **Platoon splits are starter-handedness proxies where noted.** True PA-level
+    batter-vs-LHP / pitcher-vs-LHB splits do not exist cheaply in the API
+    (`sitCodes` is ignored on season stats; `statSplits` returns zero splits).
+    Team and lineup "vs hand" features are therefore bucketed by the opposing
+    *starting* pitcher's hand; only the pitcher-vs-hand features are true
+    PA-level (aggregated from BvP pairs by batter batSide).
+12. September feature rows were verified frozen: September team-batting features
+    are constant per team across the month, and independent recomputation from
+    the raw logs matched exactly (e.g. LAD/NYY/ATL Aug-31 trailing-10 OPS
+    0.6565 / 0.7656 / 0.7253). BvP point-in-time was checked on 120/120
+    September lineups against raw prior-season sums.
 
 ## 3. Features and model
 
-**Target:** home team wins (1/0). **Model:** XGBoost classifier, 46 features.
+**Target:** home team wins (1/0). **Model:** XGBoost classifier.
+
+| Version | Features | September holdout |
+|---|---|---|
+| v1 (Dec 5) | 46 — team form, starter, park, weather, context | log loss 0.6740, Brier 0.2406, acc 0.5806 |
+| **v2 (Dec 6)** | **106 (115 columns) — v1 + 60 hitter features** | **log loss 0.6623, Brier 0.2351, acc 0.5861** |
+
+New hitter feature groups (per team, `home_`/`away_` prefixed; 30 per team):
 
 | Feature group | Examples |
 |---|---|
-| Team form (trailing 10, point-in-time) | win %, run differential/game, runs scored/allowed per game, bullpen runs allowed per game (proxy: team runs allowed minus starter's earned runs) |
-| Team season-to-date (strictly before the game) | win %, run differential/game, home/road win % |
-| Starting pitcher (trailing 5 starts + season-to-date) | ERA, WHIP, K/9, innings per start |
-| Context | park factor (2024–25), temperature, precipitation, wind speed/direction, night game, day of week, interleague, division game, current streak |
+| Team trailing batting (L10) | `bat_ops_L10`, `bat_hr_g_L10`, `bat_bb_g_L10`, `bat_k_g_L10`, `bat_hits_g_L10` (per-game means over last 10 games) |
+| Team season-to-date batting | `bat_ops_season` (resets each season) |
+| Lineup aggregates (equal-weight mean over the day's starting 9) | `lineup_ops_L10`, `lineup_ops_L30d` (games in last 30 days), `lineup_ops_season`, `lineup_ops_top3_L10`, `lineup_ops_bot3_L10`, `lineup_missing`, `lineup_lhb_share` |
+| Platoon splits (starter-handedness proxies) | team `bat_ops_vs_hand_L10`, lineup `lineup_ops_vs_hand_L10`; pitcher true split `sp_ops_vs_LHB_prior` / `sp_ops_vs_RHB_prior` (+ PA counts) |
+| Home/away splits | team `bat_ops_loc_L10`, lineup `lineup_ops_loc_L10`, pitcher `sp_era_loc_L5` / `sp_whip_loc_L5` |
+| Lineup vs starting pitcher | `lineup_bvp_ops_prior` (shrunk toward each batter's trailing-10 OPS, 30-PA prior), `lineup_bvp_pa_prior`, `lineup_bvp_missing` |
+| Lagged batter form | trailing-10 and trailing-30-day OPS alongside season-to-date, mirroring the pitchers' trailing-5-starts treatment |
+
+**What was dropped / is a proxy — honestly.** True PA-level platoon splits do not
+exist cheaply in the API (see rule 11); the only PA-level source is the per-game
+live feed (~815 KB/game, ~6 GB for 7,285 games), which was not fetched. BvP is
+prior-season only by necessity (rule 8); per-pair history is thin (median
+prior-season PA = 3; 70% of pairs have any pre-2026 history for 2026 games), so
+per-batter BvP was not shipped as a standalone feature — only the shrunk lineup
+aggregate plus PA/missingness, so tiny samples can't drive the model. September
+lineup BvP coverage: mean prior PA 21–23 per lineup, `lineup_bvp_missing` mean 0.62.
 
 Training set: 6,925 games (2024 + 2025 + 2026-04-01 → 2026-08-31).
 Hyperparameters were set by early stopping on an August 2026 validation slice
-(train ≤ Jul 2026, validate Aug 2026; best iteration 68 trees, depth 3,
-learning rate 0.04), then the final model was refit on all pre-September data.
+(train ≤ Jul 2026, validate Aug 2026; v2 best iteration **193 trees**, depth 3,
+learning rate 0.04 — vs 68 trees in v1, i.e. the richer features support a deeper
+fit), then the final model was refit on all pre-September data.
 
 ### Model performance
 
 | Metric | August 2026 validation (n=416) | September 2026 holdout (n=360) | September baselines |
 |---|---|---|---|
-| Log loss | 0.6805 | **0.6740** | 0.6909 (constant base rate) |
-| Brier score | 0.2437 | **0.2406** | 0.2489 (constant base rate) |
-| Accuracy | 0.5673 | **0.5806** | 0.5333 (always pick home) |
+| v1 log loss | 0.6805 | 0.6740 | 0.6909 (constant base rate) |
+| **v2 log loss** | **0.6679** | **0.6623** | |
+| v1 Brier | 0.2437 | 0.2406 | 0.2489 (constant base rate) |
+| **v2 Brier** | **0.2376** | **0.2351** | |
+| v1 accuracy | 0.5673 | 0.5806 | 0.5333 (always pick home) |
+| **v2 accuracy** | **0.6010** | **0.5861** | |
 
-The model beats naive baselines, which is the expected result for a competent
-model — but the margins are small, as they always are in baseball: the home team
-won 53.3% of September games, and the model's predicted probabilities are
-compressed (mostly 0.44–0.63), reflecting how little signal there is in a single
-game.
-
-**Calibration** (September, deciles of predicted home-win probability) is roughly
-right — e.g. the top decile averaged a 0.625 prediction against a 0.750 actual
-rate, and the bottom decile 0.445 against 0.361 — but with only 36 games per bin
-the noise (±0.08) swamps any conclusion.
-
-**The market is better than the model.** On the same 359 games with both a model
+**The market no longer beats the model.** On the same 359 games with both a model
 probability and a Kalshi price:
 
 | | Log loss | Brier | Accuracy |
 |---|---|---|---|
-| Model | 0.6741 | 0.2406 | 0.5794 |
+| v1 model | 0.6741 | 0.2406 | 0.5794 |
+| **v2 model** | **0.6623** | **0.2351** | **0.5861** |
 | **Kalshi first-pitch price** | **0.6628** | **0.2353** | **0.5850** |
 
-Kalshi's prices are also well calibrated in aggregate (mean home price 0.537 vs
-actual home win rate 0.535), and the model and the market pick the same favorite
-82% of the time. The market aggregates far more information than this model —
-lineups, injuries, weather forecasts, sharp money — so this gap is expected.
+The v2 model essentially ties Kalshi — log loss 0.6623 vs 0.6628, Brier 0.2351 vs
+0.2353 — where v1 trailed clearly. The model now disagrees with the market more
+(same favorite only 71.9% of the time, vs 82% in v1): the hitter features give it
+genuinely independent signal. Hitter/split/BvP features are 15 of the top 25 by
+gain and 57% of total gain. Top new ones: starter OPS allowed vs LHB (#3) and vs
+RHB (#7), team trailing OPS (#6, #13, #17), lineup OPS at the same location (#9),
+and lineup BvP PA (#19). Season run differential (home/away) still holds #1/#2,
+so the original signal remains dominant.
 
-Most important features by gain: season run differential (home and away), season
-win %, starter WHIP over the last 5 starts, division-game flag, starter season
-ERA. Weather features contributed little, which matches the prior that weather
-moves run totals far more than win probability.
+**Calibration** (September, deciles): roughly right in the middle, with the same
+pattern as v1 at the extremes — top decile underconfident (mean pred 0.670 vs
+actual 0.861), bottom decile overconfident (0.403 vs 0.333). With only 36 games
+per bin the noise (±0.08) swamps any conclusion.
+
+**Anomaly — `sp_era_loc_L5` extremes.** Max 189.0 (home) / 135.0 (away), all from
+tiny samples: a starter with 1 prior start at that location who gave up many runs
+in very few innings (e.g. 7 ER in ⅓ IP → ERA 189). 16 home / 22 away values exceed
+20; only 2 home / 3 away exceed 50. XGBoost handles these via splits and still
+ranks the feature #16, but the values are noisy artifacts of small denominators,
+not real skill signals — a candidate for winsorizing in a v3.
 
 ## 4. Hypothetical betting strategy
 
@@ -129,85 +204,111 @@ across that day's positive-edge bets in proportion to edge size
 (stake = $30 × edge / Σedges). A YES contract costs the market price and pays
 $1 if the team wins. No fees, no slippage, no limits, no hedging, no real money.
 
-**Headline result: +$12.04 on $810.04 staked — ROI +1.5%.**
+**Headline result (v2): +$94.70 on $810.05 staked — ROI +11.7%.** (v1: +$12.04, +1.5%.)
 
-| | |
-|---|---|
-| Days | 27 (all had at least one bet) |
-| Bets placed | 338 (165 home, 173 away) |
-| Total staked | $810.04 (≈ $30/day) |
-| Total hypothetical P&L | **+$12.04** |
-| ROI on staked | **+1.5%** |
-| Bet win rate | 41.4% (mean market price of bets: 43.5%) |
-| Mean edge of bets placed | 4.7 points |
-| Winning days / losing days | 11 / 16 |
-| Best day | Sep 10: +$37.80 (5 games, 4 bets) |
-| Worst day | Sep 17: −$24.99 |
-| Peak cumulative | +$63.36 (after Sep 16) |
-| Max drawdown from peak | −$71.09 (to −$7.73 after Sep 20) |
+| | v1 | **v2** |
+|---|---|---|
+| Days | 27 | 27 |
+| Bets placed | 338 | **335** |
+| Total staked | $810.04 | **$810.05** |
+| Total hypothetical P&L | +$12.04 | **+$94.70** |
+| ROI on staked | +1.5% | **+11.7%** |
+| Bet win rate | 41.4% (mean market price of bets: 43.5%) | **52.2% (mean market price: 45.7%)** |
+| Mean edge of bets placed | 4.7 points | **5.9 points** |
+| Winning days / losing days | 11 / 16 | **14 / 13** |
+| Best day | Sep 10: +$37.80 | **Sep 10: +$25.97** |
+| Worst day | Sep 17: −$24.99 | **Sep 12: −$22.13** |
+| Peak cumulative | +$63.36 (after Sep 16) | **+$95.31 (after Sep 23)** |
+| Max drawdown from peak | −$71.09 | **−$40.73** |
 
-**This is not evidence of an edge.** The per-bet P&L has a standard deviation of
-$4.23, so the standard error on the $12.04 total is about **$78** — the result is
-0.15 standard errors from zero. A strategy with no edge at all would produce a
-result at least this good roughly 44% of the time.
+**This is still not proof of an edge.** The per-bet P&L has a standard deviation
+of $3.72, so the standard error on the $94.70 total is about **$68** — the result
+is ~1.4 standard errors from zero (v1 was 0.15 SE). Better than v1, but one month
+and 335 bets is far too little to call this a real edge at conventional
+significance levels.
 
-The pattern of *where* the money came from is the tell. Bets with an apparent
-edge above 10 points (27 bets) **lost $32.43**; bets with an edge of 5 points or
-less (202 bets) made $9.90. The model's probabilities are compressed relative to
-the market, so its largest "edges" are mostly on longshots the model overrates —
-the classic signature of miscalibration, not mispricing. The overall profit is
-concentrated in a handful of large-stake wins (e.g. Houston on Sep 10 at 37¢,
-$20.80 staked, +$35.41) rather than a systematic advantage.
+The pattern of *where* the money came from also flipped in the model's favor.
+In v1, bets with an apparent edge above 10 points (27 bets) **lost $32.43** — the
+signature of compressed probabilities overrating longshots. In v2, the >10pt band
+lost only $2.36 (54 bets), while ≤5pt made +$51.15 (177 bets) and 5–10pt made
++$45.91 (104 bets). The bet win rate (52.2%) now exceeds the mean market price of
+the bets (45.7%) — a real edge signature, where v1's win rate (41.4%) trailed its
+mean price (43.5%).
 
-### Daily P&L
+### Daily P&L (v2)
 
 | Date | Games | Bets | Staked | P&L | | Date | Games | Bets | Staked | P&L |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sep 1 | 15 | 15 | $30.00 | −$10.52 | | Sep 15 | 15 | 15 | $30.00 | +$4.92 |
-| Sep 2 | 15 | 14 | $30.00 | +$14.13 | | Sep 16 | 15 | 15 | $30.00 | +$23.44 |
-| Sep 3 | 9 | 9 | $30.00 | +$6.80 | | Sep 17 | 9 | 9 | $30.00 | −$24.99 |
-| Sep 4 | 16 | 15 | $30.00 | −$14.60 | | Sep 18 | 15 | 14 | $30.00 | −$12.91 |
-| Sep 5 | 15 | 14 | $30.00 | +$18.18 | | Sep 19 | 15 | 14 | $30.00 | −$11.83 |
-| Sep 6 | 15 | 15 | $30.00 | −$15.76 | | Sep 20 | 15 | 15 | $30.00 | −$21.36 |
-| Sep 7 | 11 | 10 | $30.00 | +$5.13 | | Sep 21 | 3 | 3 | $30.00 | +$30.72 |
-| Sep 8 | 15 | 13 | $30.00 | −$9.92 | | Sep 22 | 15 | 15 | $30.00 | −$0.69 |
-| Sep 9 | 15 | 15 | $30.00 | +$17.60 | | Sep 23 | 16 | 15 | $30.00 | +$5.16 |
-| Sep 10 | 5 | 4 | $30.00 | +$37.80 | | Sep 24 | 12 | 11 | $30.00 | −$2.44 |
-| Sep 11 | 15 | 15 | $30.00 | −$1.68 | | Sep 25 | 17 | 15 | $30.00 | −$5.23 |
-| Sep 12 | 15 | 14 | $30.00 | −$19.23 | | Sep 26 | 13 | 12 | $30.00 | −$3.03 |
-| Sep 13 | 15 | 12 | $30.00 | +$8.17 | | Sep 27 | 14 | 12 | $30.00 | −$4.68 |
-| Sep 14 | 10 | 8 | $30.00 | −$1.10 | | **Total** | **360** | **338** | **$810.04** | **+$12.04** |
+| Sep 1 | 15 | 15 | $30.00 | −$5.35 | | Sep 15 | 15 | 14 | $30.00 | +$7.35 |
+| Sep 2 | 15 | 13 | $30.00 | +$11.80 | | Sep 16 | 15 | 15 | $30.00 | +$21.14 |
+| Sep 3 | 9 | 9 | $30.00 | +$5.85 | | Sep 17 | 9 | 8 | $30.00 | −$13.88 |
+| Sep 4 | 16 | 16 | $30.00 | −$9.17 | | Sep 18 | 15 | 14 | $30.00 | −$9.75 |
+| Sep 5 | 15 | 14 | $30.00 | +$23.31 | | Sep 19 | 15 | 15 | $30.00 | −$1.52 |
+| Sep 6 | 15 | 15 | $30.00 | −$6.69 | | Sep 20 | 15 | 15 | $30.00 | −$15.58 |
+| Sep 7 | 11 | 11 | $30.00 | −$5.88 | | Sep 21 | 3 | 3 | $30.00 | +$13.91 |
+| Sep 8 | 15 | 12 | $30.00 | +$18.91 | | Sep 22 | 15 | 14 | $30.00 | +$21.85 |
+| Sep 9 | 15 | 14 | $30.00 | +$20.95 | | Sep 23 | 16 | 15 | $30.00 | +$10.38 |
+| Sep 10 | 5 | 5 | $30.00 | +$25.97 | | Sep 24 | 12 | 9 | $30.00 | −$0.72 |
+| Sep 11 | 15 | 14 | $30.00 | +$2.30 | | Sep 25 | 17 | 15 | $30.00 | −$1.46 |
+| Sep 12 | 15 | 15 | $30.00 | −$22.13 | | Sep 26 | 13 | 11 | $30.00 | +$2.16 |
+| Sep 13 | 15 | 13 | $30.00 | +$7.96 | | Sep 27 | 14 | 11 | $30.00 | −$0.59 |
+| Sep 14 | 10 | 10 | $30.00 | −$6.42 | | **Total** | **360** | **335** | **$810.05** | **+$94.70** |
 
-(Daily figures are rounded to cents; the exact total from per-game bets is +$12.04.)
+(Daily figures are rounded to cents; the exact total from per-game bets is +$94.70.)
 
-### Biggest single bets
+### Biggest single bets (v2)
 
 | Date | Team | Market price | Stake | Result | P&L |
 |---|---|---|---|---|---|
-| Sep 10 | HOU | 0.37 | $20.80 | Won | **+$35.41** |
-| Sep 21 | SF | 0.46 | $15.37 | Won | +$18.04 |
-| Sep 7 | ATH | 0.35 | $7.44 | Won | +$13.81 |
-| Sep 16 | CIN | 0.33 | $6.75 | Won | +$13.71 |
-| Sep 21 | BAL | 0.50 | $13.65 | Won | +$13.65 |
-| Sep 19 | SF | 0.23 | $9.28 | Lost | −$9.28 |
-| Sep 26 | SF | 0.29 | $8.31 | Lost | −$8.31 |
-| Sep 14 | CIN | 0.34 | $7.78 | Lost | −$7.78 |
-| Sep 27 | SF | 0.31 | $7.73 | Lost | −$7.73 |
-| Sep 25 | SF | 0.26 | $7.56 | Lost | −$7.56 |
+| Sep 21 | SF | 0.46 | $17.26 | Won | **+$20.26** |
+| Sep 9 | LAA | 0.34 | $8.00 | Won | +$15.54 |
+| Sep 22 | CIN | 0.32 | $6.49 | Won | +$13.78 |
+| Sep 16 | CIN | 0.33 | $5.52 | Won | +$11.20 |
+| Sep 27 | SD | 0.40 | $6.76 | Won | +$10.14 |
+| Sep 21 | WSH | 0.45 | $9.55 | Lost | −$9.55 |
+| Sep 26 | SF | 0.29 | $9.50 | Lost | −$9.50 |
+| Sep 25 | SF | 0.26 | $8.61 | Lost | −$8.61 |
+| Sep 3 | SF | 0.39 | $8.56 | Lost | −$8.56 |
+| Sep 24 | KC | 0.44 | $8.45 | Lost | −$8.45 |
 
 Note the concentration: on short slates (Sep 10 had 5 games, Sep 21 had 3) the
 full $30 piles onto very few bets, so single results swing the day by $30+.
 The strategy's variance is dominated by these thin days.
 
-## 5. Caveats — read before concluding anything
+## 5. The R port
 
-- **One month, 360 games, 338 bets.** That is far too little data to distinguish
-  a 1.5% edge from zero. The honest statement is "roughly breakeven," not "the
-  model beats the market."
-- **The model is worse than the market.** Kalshi's first-pitch prices beat the
-  model on log loss, Brier score and accuracy. Betting against a sharper price
-  with a weaker model is a losing proposition in expectation; the positive
-  month is luck plus variance concentration.
+The entire pipeline now exists in R as well as Python, using only httr, jsonlite,
+dplyr, lubridate and xgboost (see `RUN_R.md` for the run order). R 4.3.3 was
+installed on the build machine and the R pipeline was **executed end to end and
+verified against the Python v2 outputs**:
+
+| | Python v2 | R (seed 42) |
+|---|---|---|
+| Features | 115 columns | 115 columns, max abs diff 8.88e-16 (float noise) |
+| Sept log loss | 0.6623 | 0.6656 |
+| Sept Brier | 0.2351 | 0.2365 |
+| Sept accuracy | 0.5861 | 0.5778 |
+| Backtest P&L | +$94.70 (335 bets) | +$105.23 (336 bets, $809.95 staked) |
+| Backtest ROI | +11.7% | +13.0% |
+
+The differences are modeling randomness, not logic: the Python run sets no seed,
+while `model.R` sets seed 42. A seed-spread check (R seeds 1/7/42/123/2026) gives
+log loss 0.6603–0.6656, Brier 0.2341–0.2365, accuracy 0.5694–0.5917 — Python's
+numbers sit inside that spread. Prediction correlation between the two pipelines
+is 0.9158 (mean abs prob diff 0.0250). R outputs use `_r` suffixes
+(`features_train_r.csv`, `sept_predictions_r.csv`, `model/*_r.*`) so the Python
+outputs are untouched; `predictions.csv` (v1) and `predictions_v2.csv` (Python v2)
+are the canonical records.
+
+## 6. Caveats — read before concluding anything
+
+- **One month, 360 games, 335 bets.** That is far too little data to distinguish
+  an 11.7% ROI from zero (≈1.4 SE). The honest statement is "encouraging, not
+  proven," not "the model beats the market."
+- **The model now ties the market, it does not beat it.** Kalshi's first-pitch
+  prices and the v2 model are statistically indistinguishable on the holdout.
+  Betting against an equally sharp price with an equal model is a
+  breakeven proposition in expectation; the positive month could still be luck.
 - **First pitch is proxied by scheduled start time.** The MLB schedule's
   `gameDate` is the scheduled start; rain delays can push the actual first pitch
   later. Prices were taken from the last 1-minute candle ending at or before the
@@ -216,10 +317,16 @@ The strategy's variance is dominated by these thin days.
 - **No fees or slippage.** Kalshi charges no commission on these markets in the
   data observed, but execution at exactly the last trade price is an
   idealization; in practice you would cross the spread.
-- **No lineup or injury data.** The model does not know who is actually in the
-  lineup or whether a starter was scratched. The market does.
+- **Lineups are from the boxscore batting order, not the announced lineup.**
+  The model does not know about late scratches or injuries. The market does.
 - **Bullpen strength is a proxy** (team runs allowed minus starter earned runs),
   not a true reliever-level stat. Park factors come from 2024–2025 only.
+- **BvP is prior-season only** (see rule 8) and thin at the pair level; the
+  lineup aggregate is shrunk, but it is still a noisy feature.
+- **Platoon splits are partly proxies** (see rule 11): team/lineup "vs hand"
+  features bucket by the opposing starter's hand, not by PA-level splits.
+- **`sp_era_loc_L5` has extreme small-sample values** (max ERA 189) — noisy
+  artifacts, not skill signals; a candidate for winsorizing in a v3.
 - **Weather is observed, not forecast.** Open-Meteo archive values are measured
   weather at the hour of first pitch; a live bettor would have a forecast, which
   is noisier.
@@ -229,22 +336,37 @@ The strategy's variance is dominated by these thin days.
 - **Past performance, hypothetical.** Nothing here was bet with real money, and
   nothing here should be taken as betting advice.
 
-## 6. Reproducing this
+## 7. Reproducing this
+
+**Python:**
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python fetch_mlb.py      # MLB Stats API -> data/games.csv, data/pitcher_starts.csv
+python fetch_hitters.py  # boxscores/people/BvP -> data/hitter_logs.csv, data/lineups.csv, data/people.csv, data/bvp.csv
 python fetch_weather.py  # Open-Meteo archive -> data/weather/*.csv
 python fetch_kalshi.py   # Kalshi API -> data/kalshi_prices.csv
-python build_features.py # -> data/features_train.csv, data/features_sept.csv
+python build_features.py # -> data/features_train.csv, data/features_sept.csv (115 columns)
 python model.py          # -> data/sept_predictions.csv, model/
 python backtest.py       # -> data/bets.csv, data/daily_pnl.csv
 ```
 
-`predictions.csv` in this repo has one row per September game: model
-probabilities, Kalshi first-pitch prices, edges, bets placed and P&L.
-Raw fetched data lives under `data/` locally and is regenerated by the fetch
-scripts (not committed).
+**R** (same results within modeling randomness; see `RUN_R.md`):
 
-*Built December 2026. All betting hypothetical; no real money was used.*
+```bash
+Rscript fetch_mlb_data.R  # MLB + hitter data (modes: all | mlb | boxscores | people | bvp)
+Rscript fetch_weather.R
+Rscript fetch_kalshi.R
+Rscript build_features.R  # -> data/features_train_r.csv, data/features_sept_r.csv
+Rscript model.R           # -> data/sept_predictions_r.csv, model/*_r.*
+Rscript backtest.R        # -> data/bets_r.csv, data/daily_pnl_r.csv
+```
+
+`predictions.csv` (v1) and `predictions_v2.csv` (v2, current) in this repo have one
+row per September game: model probabilities, Kalshi first-pitch prices, edges,
+bets placed and P&L. Raw fetched data lives under `data/` locally and is
+regenerated by the fetch scripts (not committed).
+
+*Built December 2026 (v1 Dec 5, v2 + R port Dec 6). All betting hypothetical;
+no real money was used.*

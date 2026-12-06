@@ -1,0 +1,70 @@
+{
+  "log_loss": 0.6761,
+  "brier": 0.2416,
+  "accuracy": 0.5841,
+  "n": 416,
+  "home_win_rate": 0.5529,
+  "best_iteration": 147,
+  "calibration": [
+    {
+      "bin": "0.00-0.45",
+      "n": 42,
+      "mean_pred": 0.415,
+      "actual_rate": 0.381
+    },
+    {
+      "bin": "0.45-0.48",
+      "n": 42,
+      "mean_pred": 0.461,
+      "actual_rate": 0.429
+    },
+    {
+      "bin": "0.48-0.50",
+      "n": 41,
+      "mean_pred": 0.486,
+      "actual_rate": 0.512
+    },
+    {
+      "bin": "0.50-0.51",
+      "n": 42,
+      "mean_pred": 0.504,
+      "actual_rate": 0.571
+    },
+    {
+      "bin": "0.51-0.53",
+      "n": 41,
+      "mean_pred": 0.525,
+      "actual_rate": 0.634
+    },
+    {
+      "bin": "0.53-0.55",
+      "n": 42,
+      "mean_pred": 0.543,
+      "actual_rate": 0.595
+    },
+    {
+      "bin": "0.55-0.57",
+      "n": 41,
+      "mean_pred": 0.559,
+      "actual_rate": 0.488
+    },
+    {
+      "bin": "0.57-0.59",
+      "n": 42,
+      "mean_pred": 0.581,
+      "actual_rate": 0.667
+    },
+    {
+      "bin": "0.59-0.62",
+      "n": 41,
+      "mean_pred": 0.603,
+      "actual_rate": 0.585
+    },
+    {
+      "bin": "0.62-1.00",
+      "n": 42,
+      "mean_pred": 0.657,
+      "actual_rate": 0.667
+    }
+  ]
+}

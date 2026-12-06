@@ -1,70 +1,70 @@
 {
-  "log_loss": 0.6805,
-  "brier": 0.2437,
-  "accuracy": 0.5673,
+  "log_loss": 0.6679,
+  "brier": 0.2376,
+  "accuracy": 0.601,
   "n": 416,
   "home_win_rate": 0.5529,
-  "best_iteration": 68,
+  "best_iteration": 193,
   "calibration": [
     {
-      "bin": "0.00-0.47",
+      "bin": "0.00-0.44",
       "n": 42,
-      "mean_pred": 0.445,
-      "actual_rate": 0.405
+      "mean_pred": 0.395,
+      "actual_rate": 0.357
+    },
+    {
+      "bin": "0.44-0.47",
+      "n": 42,
+      "mean_pred": 0.453,
+      "actual_rate": 0.429
     },
     {
       "bin": "0.47-0.49",
-      "n": 42,
-      "mean_pred": 0.48,
-      "actual_rate": 0.5
-    },
-    {
-      "bin": "0.49-0.51",
       "n": 41,
-      "mean_pred": 0.499,
-      "actual_rate": 0.634
+      "mean_pred": 0.479,
+      "actual_rate": 0.463
     },
     {
-      "bin": "0.51-0.52",
+      "bin": "0.49-0.52",
       "n": 42,
-      "mean_pred": 0.512,
-      "actual_rate": 0.5
+      "mean_pred": 0.504,
+      "actual_rate": 0.571
     },
     {
-      "bin": "0.52-0.53",
+      "bin": "0.52-0.54",
       "n": 41,
-      "mean_pred": 0.527,
+      "mean_pred": 0.528,
       "actual_rate": 0.488
     },
     {
-      "bin": "0.53-0.54",
-      "n": 42,
-      "mean_pred": 0.538,
-      "actual_rate": 0.524
-    },
-    {
       "bin": "0.54-0.56",
-      "n": 41,
-      "mean_pred": 0.55,
-      "actual_rate": 0.61
-    },
-    {
-      "bin": "0.56-0.57",
       "n": 42,
-      "mean_pred": 0.563,
-      "actual_rate": 0.595
+      "mean_pred": 0.547,
+      "actual_rate": 0.667
     },
     {
-      "bin": "0.57-0.59",
+      "bin": "0.56-0.58",
       "n": 41,
-      "mean_pred": 0.578,
-      "actual_rate": 0.707
+      "mean_pred": 0.565,
+      "actual_rate": 0.585
     },
     {
-      "bin": "0.59-1.00",
+      "bin": "0.58-0.59",
       "n": 42,
-      "mean_pred": 0.624,
-      "actual_rate": 0.571
+      "mean_pred": 0.585,
+      "actual_rate": 0.619
+    },
+    {
+      "bin": "0.59-0.63",
+      "n": 41,
+      "mean_pred": 0.609,
+      "actual_rate": 0.659
+    },
+    {
+      "bin": "0.63-1.00",
+      "n": 42,
+      "mean_pred": 0.666,
+      "actual_rate": 0.69
     }
   ]
 }
